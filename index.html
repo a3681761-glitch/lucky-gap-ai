@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123b2a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Lucky Gap AI</title>
+<style>
+:root{--green:#123b2a;--green2:#1d6546;--bg:#f4f7f3;--ink:#17231d;--muted:#64736a;--red:#c93636}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--green);color:white;padding:22px 18px 18px;border-radius:0 0 22px 22px}
+h1{margin:0;font-size:25px}header p{margin:6px 0 0;color:#d6e8dc;font-size:13px}
+main{max-width:720px;margin:auto;padding:14px 14px 40px}.tabs{display:flex;gap:7px;overflow:auto;margin:15px 0}
+.tabs button{white-space:nowrap;border:1px solid #cbd8ce;background:white;border-radius:22px;padding:10px 14px;color:var(--green);font-weight:650}
+.tabs button.active{background:var(--green);color:white;border-color:var(--green)}
+.card{background:white;border:1px solid #e0e8e1;border-radius:17px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #163b2510}
+h2{font-size:18px;margin:0 0 10px}.muted{color:var(--muted);font-size:13px;line-height:1.45}
+button.primary{background:var(--green2);color:white;border:0;border-radius:12px;padding:13px 16px;font-weight:700;width:100%;font-size:16px}
+select,input{font:inherit;padding:11px;border:1px solid #cbd8ce;border-radius:10px;background:white;max-width:100%}
+.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row label{font-size:13px;color:var(--muted)}
+.balls{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:12px 0}
+.ball{width:clamp(37px,11vw,48px);height:clamp(37px,11vw,48px);border-radius:50%;background:#fff;border:1px solid #d4d9d5;display:grid;place-items:center;font-weight:750;font-size:15px;box-shadow:0 2px 4px #0001}
+.ball.red{background:var(--red);color:white;border-color:var(--red)}
+.pick{background:#f7faf7;border-radius:12px;padding:10px 12px;margin:9px 0}
+.smallbtn{border:1px solid #cbd8ce;border-radius:9px;background:white;padding:8px 10px;color:var(--green);font-weight:650}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{background:#f5f8f5;border-radius:12px;padding:12px}.stat strong{font-size:22px;display:block}
+.hidden{display:none}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.formgrid label{font-size:12px;color:var(--muted)}.formgrid input{width:100%;margin-top:4px}
+hr{border:0;border-top:1px solid #e5ebe6;margin:14px 0}
+.notice{background:#fff8e7;border:1px solid #efdfb3;padding:12px;border-radius:12px;font-size:13px;line-height:1.45}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:16px}
+</style></head>
+<body>
+<header><h1>🍀 Lucky Gap AI</h1><p>Powerball number lab · Generate, save and track your picks</p></header>
+<main>
+<nav class="tabs" id="tabs">
+<button class="active" data-tab="generate">Generate</button><button data-tab="analysis">Number analysis</button><button data-tab="picks">My picks</button><button data-tab="draws">Draw results</button>
+</nav>
+<section id="generate" class="panel">
+<div class="card"><h2>Your number generator</h2><p class="muted">Choose how many lines to generate. Picks are balanced-format combinations, not predictions.</p>
+<div class="row"><label for="count">Lines</label><select id="count"><option>1</option><option selected>5</option><option>10</option></select></div>
+<p><button class="primary" id="generateBtn">✨ Generate Powerball numbers</button></p><div id="newPicks"></div>
+</div>
+<div class="notice">Powerball rules: five different white balls (1–69) and one red Powerball (1–26). Every valid combination has the same chance in a fair drawing.</div>
+</section>
+<section id="analysis" class="panel hidden">
+<div class="card"><h2>Historical number analysis</h2><p class="muted">Analysis uses only winning draws you enter below. Add more results to build your own dataset. Hot, cold and longest-gap labels describe past data, not future odds.</p>
+<div id="analysisStats" class="grid"></div><hr><div id="hotCold"></div></div>
+</section>
+<section id="picks" class="panel hidden"><div class="card"><h2>Saved picks</h2><p class="muted">Your generated combinations are stored on this device.</p><div id="savedPicks"></div><button class="smallbtn" id="exportPicks">Export picks CSV</button></div></section>
+<section id="draws" class="panel hidden">
+<div class="card"><h2>Add an official drawing</h2><p class="muted">Enter the date and numbers exactly as published by Powerball.</p>
+<div class="row"><label>Date <input type="date" id="drawDate"></label></div>
+<div class="formgrid" id="drawInputs"></div><button class="primary" id="saveDraw">Save drawing and check picks</button><p id="drawMsg" class="muted"></p>
+<hr><h2>Saved drawing history</h2><div id="drawHistory"></div><button class="smallbtn" id="exportDraws">Export drawings CSV</button>
+</div></section>
+<footer>Lucky Gap AI · For entertainment only · No guaranteed wins</footer>
+</main>
+<script>
+const KEY='luckyGapDataV1';
+let db=JSON.parse(localStorage.getItem(KEY)||'{"picks":[],"draws":[]}');
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const el=id=>document.getElementById(id);
+function balls(p){return `<div class="balls">${p.white.map(n=>`<span class="ball">${n}</span>`).join('')}<span class="ball red">${p.red}</span></div>`}
+function makePick(){let a=[];while(a.length<5){let n=1+Math.floor(Math.random()*69);if(!a.includes(n))a.push(n)}a.sort((x,y)=>x-y);return {white:a,red:1+Math.floor(Math.random()*26)}}
+function renderNew(list){el('newPicks').innerHTML=list.map((p,i)=>`<div class="pick"><b>Line ${i+1}</b>${balls(p)}<button class="smallbtn" data-save="${i}">Save this line</button></div>`).join('');el('newPicks').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{let p=list[+b.dataset.save];db.picks.unshift({...p,id:Date.now()+Math.random(),created:new Date().toISOString(),checked:[]});save();b.textContent='Saved ✓';renderSaved()})}
+el('generateBtn').onclick=()=>{let list=Array.from({length:+el('count').value},makePick);renderNew(list)};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='analysis')renderAnalysis();if(b.dataset.tab==='picks')renderSaved();if(b.dataset.tab==='draws')renderDraws()});
+function renderSaved(){el('savedPicks').innerHTML=db.picks.length?db.picks.map((p,i)=>`<div class="pick"><b>${new Date(p.created).toLocaleDateString()}</b>${balls(p)}<div class="muted">${p.checked?.length?`Best match: ${Math.max(...p.checked.map(x=>x.white))} white · ${p.checked.some(x=>x.red)?'red Powerball matched':'no red match'}`:'Not yet checked'}</div><button class="smallbtn" data-del="${i}">Delete</button></div>`).join(''):'<p class="muted">No saved picks yet. Generate some numbers first.</p>';el('savedPicks').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{db.picks.splice(+b.dataset.del,1);save();renderSaved()})}
+function renderDrawInputs(){el('drawInputs').innerHTML=[1,2,3,4,5].map((n)=>`<label>White ${n}<input type="number" min="1" max="69" id="w${n}"></label>`).join('')+'<label>Red ball<input type="number" min="1" max="26" id="red"></label>'}
+renderDrawInputs();
+el('saveDraw').onclick=()=>{let white=[1,2,3,4,5].map(n=>+el('w'+n).value),red=+el('red').value,date=el('drawDate').value;if(!date||white.some(n=>!Number.isInteger(n)||n<1||n>69)||new Set(white).size!==5||!Number.isInteger(red)||red<1||red>26){el('drawMsg').textContent='Please enter a date, five unique white balls (1–69), and a red ball (1–26).';return}white.sort((a,b)=>a-b);let d={date,white,red};db.draws.unshift(d);db.picks.forEach(p=>{p.checked=p.checked||[];p.checked.push({date,white:p.white.filter(n=>white.includes(n)).length,red:p.red===red})});save();el('drawMsg').textContent='Drawing saved. Your saved picks have been checked.';renderDraws();renderSaved();renderAnalysis()};
+function renderDraws(){el('drawHistory').innerHTML=db.draws.length?db.draws.map(d=>`<div class="pick"><b>${d.date}</b>${balls(d)}</div>`).join(''):'<p class="muted">No drawings entered yet.</p>'}
+function renderAnalysis(){let draws=db.draws, freq=Array(70).fill(0), red=Array(27).fill(0);draws.forEach(d=>{d.white.forEach(n=>freq[n]++);red[d.red]++});let ranked=Array.from({length:69},(_,i)=>i+1).sort((a,b)=>freq[b]-freq[a]);el('analysisStats').innerHTML=`<div class="stat"><strong>${draws.length}</strong><span class="muted">Draws entered</span></div><div class="stat"><strong>${draws.length?Math.max(...freq):0}</strong><span class="muted">Most appearances</span></div>`;el('hotCold').innerHTML=draws.length?`<b>Most frequent white balls</b><p>${ranked.slice(0,8).map(n=>`${n} (${freq[n]})`).join(' · ')}</p><b>Least frequent white balls</b><p>${ranked.slice(-8).reverse().map(n=>`${n} (${freq[n]})`).join(' · ')}</p><b>Most frequent red balls</b><p>${Array.from({length:26},(_,i)=>i+1).sort((a,b)=>red[b]-red[a]).slice(0,6).map(n=>`${n} (${red[n]})`).join(' · ')}</p><p class="muted">Counts are based on ${draws.length} drawing(s) entered on this device. This is descriptive history, not a forecast.</p>`:'<p class="muted">Enter official drawing results to see frequency analysis.</p>'}
+function csv(name,rows){let content=rows.map(r=>r.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(',')).join('\\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/csv'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+el('exportPicks').onclick=()=>csv('lucky-gap-picks.csv',[['Created','White 1','White 2','White 3','White 4','White 5','Powerball'],...db.picks.map(p=>[p.created,...p.white,p.red])]);
+el('exportDraws').onclick=()=>csv('powerball-draws.csv',[['Date','White 1','White 2','White 3','White 4','White 5','Powerball'],...db.draws.map(d=>[d.date,...d.white,d.red])]);
+renderSaved();renderDraws();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
